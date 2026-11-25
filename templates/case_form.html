@@ -55,7 +55,7 @@
                         <select name="investigator_id" class="form-control" required>
                             {% for u in investigators %}
                                 <option value="{{ u.user_id }}" {% if (case and case.investigator_id == u.user_id) or (not case and u.user_id == session.get('user_id')) %}selected{% endif %}>
-                                    {{ u.full_name }} ({{ u.role }})
+                                    {{ u.full_name|display_name }} ({{ u.role|display_role }})
                                 </option>
                             {% endfor %}
                         </select>

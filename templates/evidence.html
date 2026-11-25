@@ -21,9 +21,11 @@
         <a href="{{ url_for('list_evidence') }}" class="btn btn-secondary btn-sm {% if not current_filter %}active{% endif %}">
             All
         </a>
+        {% if session.get('role') in ['Admin', 'Lead Investigator', 'Investigator'] %}
         <a href="{{ url_for('add_evidence') }}" class="btn btn-primary btn-sm">
-            <span>➕</span> Add Evidence
+            + Add Evidence
         </a>
+        {% endif %}
     </div>
 </div>
 
@@ -88,7 +90,7 @@
                         </span>
                     </td>
                     <td>
-                        <div style="font-weight: 500;">{{ ev.designated_custodian.full_name }}</div>
+                        <div style="font-weight: 500;">{{ ev.designated_custodian.full_name|display_name }}</div>
                         <div style="font-size: 0.7rem; color: var(--text-muted);">{{ ev.designated_custodian.badge_number or 'No Badge' }}</div>
                     </td>
                     <td>

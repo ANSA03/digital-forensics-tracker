@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Create Personnel Account | TracePoint{% endblock %}
+{% block breadcrumb %}Personnel / Create Account{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Provision Personnel Account</h1>
+        <p class="page-subtitle">Admin-only provisioning. Public self-registration is disabled to preserve chain-of-custody accountability.</p>
+    </div>
+    <div>
+        <a href="{{ url_for('users_management') }}" class="btn btn-secondary btn-sm">&larr; Back to Roster</a>
+    </div>
+</div>
+
+<div class="card" style="max-width: 620px;">
+    <div class="card-header"><h3 class="card-title">Officer Credentials &amp; Role Assignment</h3></div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('create_user') }}">
+            <div class="form-group">
+                <label class="form-label" for="full_name">Full Name *</label>
+                <input type="text" id="full_name" name="full_name" class="form-control" required placeholder="e.g. Kavya Nair">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="email">Institutional Email *</label>
+                <input type="email" id="email" name="email" class="form-control" required placeholder="name@tracepoint.local">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="password">Initial Password (min 8 chars) *</label>
+                <input type="password" id="password" name="password" class="form-control" minlength="8" required>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label class="form-label" for="role">Organizational Role *</label>
+                    <select id="role" name="role" class="form-control">
+                        <option value="Investigator">Investigator</option>
+                        <option value="Lead Investigator">Lead Investigator</option>
+                        <option value="Forensic Analyst">Forensic Analyst</option>
+                        <option value="Auditor">Auditor</option>
+                        <option value="Admin">Chief Director</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="badge_number">Badge Number</label>
+                    <input type="text" id="badge_number" name="badge_number" class="form-control" placeholder="DF-400">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="department">Division / Department</label>
+                <input type="text" id="department" name="department" class="form-control" placeholder="Digital Evidence Laboratory">
+            </div>
+            <button type="submit" class="btn btn-primary">Create Personnel Account</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

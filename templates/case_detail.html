@@ -16,12 +16,16 @@
             </span>
         </div>
         <div style="display: flex; gap: 0.4rem;">
+            {% if session.get('role') in ['Admin', 'Lead Investigator'] %}
             <a href="{{ url_for('edit_case', case_id=case.investigation_id) }}" class="btn btn-secondary btn-sm">
                 Edit Case
             </a>
+            {% endif %}
+            {% if session.get('role') in ['Admin', 'Lead Investigator', 'Investigator'] %}
             <a href="{{ url_for('add_evidence', case_id=case.investigation_id) }}" class="btn btn-primary btn-sm">
                 Add Evidence
             </a>
+            {% endif %}
             <a href="{{ url_for('api_case_summary', case_id=case.investigation_id) }}" target="_blank" class="btn btn-secondary btn-sm">
                 Export JSON
             </a>
@@ -39,7 +43,7 @@
             <div>
                 <span class="stat-title">Assigned Investigator</span>
                 <div style="font-weight: 600; color: var(--text-primary); margin-top: 0.2rem;">
-                    {{ case.investigator.full_name }}
+                    {{ case.investigator.full_name|display_name }}
                 </div>
                 <div style="font-size: 0.72rem; color: var(--text-muted);">
                     {{ case.investigator.department or 'Investigation Dept' }} ({{ case.investigator.badge_number or 'No Badge' }})
@@ -49,7 +53,7 @@
             <div>
                 <span class="stat-title">Opened On</span>
                 <div class="font-mono" style="font-size: 0.82rem; color: var(--text-primary); margin-top: 0.2rem;">
-                    {{ case.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    {{ case.created_at|ist }}
                 </div>
             </div>
 
@@ -126,7 +130,7 @@
                         </span>
                     </td>
                     <td>
-                        {{ ev.designated_custodian.full_name }}
+                        {{ ev.designated_custodian.full_name|display_name }}
                     </td>
                     <td>
                         <div style="display: flex; gap: 0.35rem;">
@@ -178,7 +182,7 @@
             </div>
             <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap;">{{ note.content }}</p>
             <div style="margin-top: 0.5rem; font-size: 0.72rem; color: var(--text-muted); border-top: 1px solid var(--border-subtle); padding-top: 0.35rem;">
-                Logged by: <strong style="color: var(--text-primary);">{{ note.author.full_name }}</strong> ({{ note.author.role }})
+                Logged by: <strong style="color: var(--text-primary);">{{ note.author.full_name|display_name }}</strong> ({{ note.author.role|display_role }})
             </div>
         </div>
         {% else %}

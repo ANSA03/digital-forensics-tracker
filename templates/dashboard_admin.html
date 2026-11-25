@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Command Overview | TracePoint{% endblock %}
+{% block breadcrumb %}Command Overview · Chief Director{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+            <span class="role-pill role-label-admin">Chief Director</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Organization-Wide Governance</span>
+        </div>
+        <h1 class="page-title">Operational Command Center</h1>
+        <p class="page-subtitle">Investigations, personnel accountability, pending approvals, and audit oversight.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('create_case') }}" class="btn btn-primary btn-sm">+ New Investigation</a>
+        <a href="{{ url_for('users_management') }}" class="btn btn-secondary btn-sm">Manage Personnel</a>
+    </div>
+</div>
+
+<!-- 6 Organization-Wide KPI Cards -->
+<div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));">
+    <div class="stat-card">
+        <div class="stat-label">Total Investigations</div>
+        <div class="stat-value">{{ total_cases }}</div>
+        <div class="stat-meta">{{ open_cases }} active / in progress</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Evidence Items</div>
+        <div class="stat-value">{{ total_evidence }}</div>
+        <div class="stat-meta">Registered digital artifacts</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Compromised Alerts</div>
+        <div class="stat-value" style="color: {% if compromised_count > 0 %}#991B1B{% else %}#166534{% endif %};">{{ compromised_count }}</div>
+        <div class="stat-meta">Unresolved integrity flags</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Pending Dispositions</div>
+        <div class="stat-value" style="color: {% if pending_dispositions > 0 %}#92400E{% else %}var(--text-primary){% endif %};">{{ pending_dispositions }}</div>
+        <div class="stat-meta">Awaiting Chief Director sign-off</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Pending Tool Validations</div>
+        <div class="stat-value">{{ pending_tools }}</div>
+        <div class="stat-meta">Awaiting NIST / lab approval</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Personnel Roster</div>
+        <div class="stat-value">{{ personnel|length }}</div>
+        <div class="stat-meta">Registered accounts</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="charts-grid">
+    <div class="chart-card">
+        <div class="chart-header"><h3 class="chart-title">Evidence Classification</h3></div>
+        <div class="chart-wrapper"><canvas id="chart-evidence-types"></canvas></div>
+    </div>
+    <div class="chart-card">
+        <div class="chart-header"><h3 class="chart-title">Investigations by Status</h3></div>
+        <div class="chart-wrapper"><canvas id="chart-cases-status"></canvas></div>
+    </div>
+    <div class="chart-card">
+        <div class="chart-header"><h3 class="chart-title">Integrity Posture</h3></div>
+        <div class="chart-wrapper"><canvas id="chart-integrity-status"></canvas></div>
+    </div>
+</div>
+
+<!-- Pending Approvals & Personnel Overview -->
+<div class="split-grid">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Pending Disposition Approvals</h3>
+            <a href="{{ url_for('dispositions_hub') }}" class="btn btn-secondary btn-sm">Review All</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Evidence</th>
+                        <th>Type</th>
+                        <th>Requested By</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for disp in pending_disps_list %}
+                    <tr>
+                        <td class="font-mono nowrap">{{ disp.evidence.evidence_number }}</td>
+                        <td>{{ disp.disposition_type }}</td>
+                        <td>{{ disp.requester.full_name|display_name }}</td>
+                        <td class="nowrap">
+                            {% if disp.requested_by != session.get('user_id') %}
+                            <form method="POST" action="{{ url_for('approve_disposition', disposition_id=disp.disposition_id) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                            </form>
+                            {% else %}
+                            <span class="badge badge-warning">Self-approval blocked</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No pending disposition requests.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Personnel Status Overview</h3>
+            <a href="{{ url_for('users_management') }}" class="btn btn-secondary btn-sm">Full Roster</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Officer</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Cases</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in personnel[:8] %}
+                    <tr>
+                        <td style="font-weight: 500;" class="nowrap">{{ u.full_name|display_name }}</td>
+                        <td class="nowrap"><span class="badge badge-neutral">{{ u.role|display_role }}</span></td>
+                        <td class="nowrap">
+                            {% if not u.is_active %}
+                            <span class="badge badge-danger">{{ u.duty_status or 'Suspended' }}</span>
+                            {% elif u.duty_status == 'On Leave' %}
+                            <span class="badge badge-warning">On Leave</span>
+                            {% else %}
+                            <span class="badge badge-success">{{ u.duty_status or 'Available' }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-mono nowrap">{{ case_counts.get(u.user_id, 0) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Audit Events -->
+<div class="card" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <h3 class="card-title">Recent System Audit Events</h3>
+        <a href="{{ url_for('audit_logs') }}" class="btn btn-secondary btn-sm">Complete Audit Trail</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Current Role</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details (Click to Expand)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_audits %}
+                <tr>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ log.timestamp|ist }}</td>
+                    <td class="nowrap">{{ log.user.full_name|display_name if log.user else 'System / DB Trigger' }}</td>
+                    <td class="nowrap">
+                        {% if log.user %}
+                        <span class="badge badge-neutral">{{ log.user.role|display_role }}</span>
+                        {% else %}
+                        <span style="color: var(--text-muted); font-size: 0.78rem;">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="nowrap">
+                        <span class="badge {% if log.action in ['INSERT', 'LOGIN', 'APPROVE_DISPOSITION', 'VALIDATE_TOOL'] %}badge-verified{% elif log.action in ['DELETE', 'AUTH_FAIL', 'VERIFY_FAIL', 'REJECT_DISPOSITION'] %}badge-danger{% elif log.action in ['UPDATE', 'UPDATE_ROLE', 'UPDATE_USER_STATUS'] %}badge-warning{% else %}badge-info{% endif %}">
+                            {{ log.action }}
+                        </span>
+                    </td>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ log.table_name or '—' }} #{{ log.record_id or '—' }}</td>
+                    <td><div class="audit-details-preview font-mono">{{ log.details or '—' }}</div></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No audit records found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

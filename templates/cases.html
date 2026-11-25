@@ -10,11 +10,13 @@
         <input type="text" data-table-search="cases-table" class="form-control" placeholder="Search cases by ID, title, investigator, or status...">
     </div>
 
+    {% if session.get('role') in ['Admin', 'Lead Investigator'] %}
     <div>
         <a href="{{ url_for('create_case') }}" class="btn btn-primary">
-            <span>➕</span> Create Case
+            + Create Case
         </a>
     </div>
+    {% endif %}
 </div>
 
 <div class="card">
@@ -51,7 +53,7 @@
                         </div>
                     </td>
                     <td>
-                        <div style="font-weight: 500;">{{ c.investigator.full_name }}</div>
+                        <div style="font-weight: 500;">{{ c.investigator.full_name|display_name }}</div>
                         <div style="font-size: 0.72rem; color: var(--text-muted);">{{ c.investigator.department or 'Investigation Dept' }}</div>
                     </td>
                     <td>

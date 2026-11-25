@@ -41,3 +41,6 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     TEMPLATES_AUTO_RELOAD = True
+
+    # Local academic evaluation helper (disabled by default)
+    DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")

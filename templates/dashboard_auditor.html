@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Compliance & Audit Workspace | TracePoint{% endblock %}
+{% block breadcrumb %}Independent Audit Workspace{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+            <span class="role-pill role-label-auditor">Auditor · Read-Only</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Independent Oversight &amp; Compliance</span>
+        </div>
+        <h1 class="page-title">Audit &amp; Integrity Oversight</h1>
+        <p class="page-subtitle">Read-only review of system audit trails, genuine integrity incidents, custody transfers, and disposition decisions.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('audit_logs') }}" class="btn btn-primary btn-sm">Open Full Audit Trail</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Recent Audit Events</div>
+        <div class="stat-value">{{ recent_audits|length }}</div>
+        <div class="stat-meta">Latest logged operations</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Genuine Integrity Incidents</div>
+        <div class="stat-value" style="color: {% if integrity_incidents|length > 0 %}#991B1B{% else %}#166534{% endif %};">{{ integrity_incidents|length }}</div>
+        <div class="stat-meta">Non-simulation mismatches</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Disposition Decisions</div>
+        <div class="stat-value">{{ disposition_history|length }}</div>
+        <div class="stat-meta">Recent lifecycle orders</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Custody Transfers</div>
+        <div class="stat-value">{{ recent_transfers|length }}</div>
+        <div class="stat-meta">Recent handoffs reviewed</div>
+    </div>
+</div>
+
+<!-- Genuine Integrity Incidents (excludes simulations) -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Genuine Integrity Incidents (Simulations Excluded)</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Checked At</th>
+                    <th>Evidence</th>
+                    <th>Checked By</th>
+                    <th>Result</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ic in integrity_incidents %}
+                <tr>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ ic.checked_at|ist }}</td>
+                    <td class="font-mono nowrap">{{ ic.evidence.evidence_number }}</td>
+                    <td class="nowrap">{{ ic.checker.full_name|display_name if ic.checker else '—' }}</td>
+                    <td class="nowrap"><span class="badge badge-danger">{{ ic.result }}</span></td>
+                    <td>{{ ic.notes or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No genuine integrity tamper incidents recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="split-grid">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Disposition Decisions Ledger</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Evidence</th>
+                        <th>Type</th>
+                        <th>Requester</th>
+                        <th>Approver</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in disposition_history %}
+                    <tr>
+                        <td class="font-mono nowrap">{{ d.evidence.evidence_number }}</td>
+                        <td>{{ d.disposition_type }}</td>
+                        <td class="nowrap">{{ d.requester.full_name|display_name }}</td>
+                        <td class="nowrap">{{ d.approver.full_name|display_name if d.approver else '—' }}</td>
+                        <td class="nowrap">
+                            <span class="badge {% if d.status in ['Approved', 'Completed'] %}badge-success{% elif d.status == 'Pending' %}badge-warning{% else %}badge-danger{% endif %}">
+                                {{ d.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No disposition records.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Recent Custody Handoffs</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Evidence</th>
+                        <th>From &rarr; To</th>
+                        <th>Location</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in recent_transfers %}
+                    <tr>
+                        <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ c.transfer_date|ist }}</td>
+                        <td class="font-mono nowrap">{{ c.evidence.evidence_number }}</td>
+                        <td>{{ c.sender.full_name|display_name }} &rarr; {{ c.receiver.full_name|display_name }}</td>
+                        <td>{{ c.location or '—' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No custody transfers recorded.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <h3 class="card-title">Recent Immutable Audit Log Entries</h3>
+        <a href="{{ url_for('audit_logs') }}" class="btn btn-secondary btn-sm">Inspect All &amp; Filter</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Current Role</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details (Click to Expand)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_audits %}
+                <tr>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ log.timestamp|ist }}</td>
+                    <td class="nowrap">{{ log.user.full_name|display_name if log.user else 'System / DB Trigger' }}</td>
+                    <td class="nowrap">
+                        {% if log.user %}
+                        <span class="badge badge-neutral">{{ log.user.role|display_role }}</span>
+                        {% else %}
+                        <span style="color: var(--text-muted); font-size: 0.78rem;">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="nowrap">
+                        <span class="badge {% if log.action in ['INSERT', 'LOGIN', 'APPROVE_DISPOSITION'] %}badge-verified{% elif log.action in ['DELETE', 'AUTH_FAIL', 'VERIFY_FAIL'] %}badge-danger{% elif log.action == 'UPDATE' %}badge-warning{% else %}badge-info{% endif %}">
+                            {{ log.action }}
+                        </span>
+                    </td>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ log.table_name or '—' }} #{{ log.record_id or '—' }}</td>
+                    <td><div class="audit-details-preview font-mono">{{ log.details or '—' }}</div></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

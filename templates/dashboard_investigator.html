@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Field Investigator Workspace | TracePoint{% endblock %}
+{% block breadcrumb %}Investigator Workspace{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+            <span class="role-pill role-label-investigator">Investigator</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Assigned Cases &amp; Field Evidence Intake</span>
+        </div>
+        <h1 class="page-title">My Assigned Cases &amp; Evidence</h1>
+        <p class="page-subtitle">Restricted to investigations where you are actively assigned. Register seized artifacts and manage custody handoffs.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('add_evidence') }}" class="btn btn-primary btn-sm">+ Register Evidence</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Assigned Investigations</div>
+        <div class="stat-value">{{ case_count }}</div>
+        <div class="stat-meta">Authorized case dossiers</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Case Evidence Items</div>
+        <div class="stat-value">{{ my_evidence|length }}</div>
+        <div class="stat-meta">Accessible artifacts</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Assigned Investigations</h3>
+        <a href="{{ url_for('list_cases') }}" class="btn btn-secondary btn-sm">All Assigned Cases</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Case #</th>
+                    <th>Title</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in my_cases %}
+                <tr>
+                    <td class="font-mono nowrap"><a href="{{ url_for('view_case', case_id=c.investigation_id) }}" style="color: var(--primary); font-weight: 600;">{{ c.case_number }}</a></td>
+                    <td>{{ c.title }}</td>
+                    <td class="nowrap"><span class="badge {% if c.priority == 'Critical' %}badge-danger{% elif c.priority == 'High' %}badge-warning{% else %}badge-neutral{% endif %}">{{ c.priority }}</span></td>
+                    <td class="nowrap"><span class="badge {% if c.status == 'In Progress' %}badge-info{% elif c.status == 'Closed' %}badge-neutral{% else %}badge-verified{% endif %}">{{ c.status }}</span></td>
+                    <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ c.created_at|ist_date }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No investigations currently assigned to you.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 1.25rem;">
+    <div class="card-header">
+        <h3 class="card-title">Recent Evidence in My Cases</h3>
+        <a href="{{ url_for('custody_hub') }}" class="btn btn-secondary btn-sm">Custody Transfers</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evidence #</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Custodian</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in my_evidence %}
+                <tr>
+                    <td class="font-mono nowrap"><a href="{{ url_for('view_evidence', evidence_id=ev.evidence_id) }}" style="color: var(--primary); font-weight: 600;">{{ ev.evidence_number }}</a></td>
+                    <td>{{ ev.evidence_name }}</td>
+                    <td class="nowrap">{{ ev.evidence_type }}</td>
+                    <td class="nowrap">{{ ev.designated_custodian.full_name|display_name }}</td>
+                    <td class="nowrap">
+                        <span class="badge {% if ev.status == 'Verified' %}badge-verified{% elif ev.status == 'Compromised' %}badge-danger{% elif ev.status == 'In Custody' %}badge-info{% else %}badge-neutral{% endif %}">
+                            {{ ev.status }}
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No evidence items in your assigned cases.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

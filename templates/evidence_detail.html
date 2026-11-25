@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}{{ evidence.evidence_number }} | Aegis Forensics Tracker{% endblock %}
-{% block header_title %}Evidence Artifact: {{ evidence.evidence_number }}{% endblock %}
+{% block title %}{{ evidence.evidence_number }} | TracePoint{% endblock %}
+{% block breadcrumb %}Evidence / {{ evidence.evidence_number }}{% endblock %}
 
 {% block content %}
 <!-- Tamper Warning Banner if Status is Compromised -->
@@ -29,17 +29,19 @@
             {% endfor %}
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            {% if evidence.file_path %}
+            {% if evidence.file_path and session.get('role') != 'Auditor' %}
             <a href="{{ url_for('download_evidence', evidence_id=evidence.evidence_id) }}" class="btn btn-secondary btn-sm">
-                <span>⬇️</span> Download File
+                Download File
             </a>
             {% endif %}
             <a href="{{ url_for('custody_report', evidence_id=evidence.evidence_id) }}" target="_blank" class="btn btn-secondary btn-sm">
-                <span>📜</span> Court Manifest
+                Court Manifest
             </a>
+            {% if session.get('role') in ['Admin', 'Lead Investigator', 'Investigator'] %}
             <button class="btn btn-primary btn-sm" data-modal-open="transfer-modal">
-                <span>🔗</span> Transfer Custody
+                Transfer Custody
             </button>
+            {% endif %}
         </div>
     </div>
     <div class="card-body">
@@ -50,35 +52,80 @@
             {{ evidence.description or 'No acquisition notes provided.' }}
         </p>
 
-        <!-- Cryptographic Baseline Box -->
-        <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
+        <!-- Cryptographic Baseline & Latest Genuine Verification -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
             <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700; margin-bottom: 0.4rem;">
                 Cryptographic Baseline (SHA-256 Digest)
             </div>
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-                <div class="hash-pill" style="font-size: 0.88rem; padding: 0.4rem 0.8rem; border-color: rgba(56, 189, 248, 0.4);">
-                    <span style="color: var(--cyber-blue); font-weight: 700;">{{ evidence.sha256_hash or 'No baseline hash recorded' }}</span>
+                <div class="hash-pill" style="font-size: 0.88rem; padding: 0.4rem 0.8rem;">
+                    <span style="color: var(--primary); font-weight: 700;">{{ evidence.sha256_hash or 'No baseline hash recorded' }}</span>
                     {% if evidence.sha256_hash %}
-                    <button class="copy-btn" data-hash="{{ evidence.sha256_hash }}" title="Copy full SHA-256 hash" style="font-size: 0.85rem;">📋 Copy</button>
+                    <button class="copy-btn" data-hash="{{ evidence.sha256_hash }}" title="Copy full SHA-256 hash" style="font-size: 0.85rem;">Copy</button>
                     {% endif %}
                 </div>
 
-                <!-- Integrity Verification Action Buttons -->
+                {% if session.get('role') != 'Auditor' %}
                 <div style="display: flex; gap: 0.5rem;">
                     <form method="POST" action="{{ url_for('verify_evidence', evidence_id=evidence.evidence_id) }}" style="display: inline;">
                         <button type="submit" class="btn btn-emerald btn-sm">
-                            <span>🛡️</span> Verify Integrity Now
+                            Verify Integrity Now
                         </button>
                     </form>
+                </div>
+                {% endif %}
+            </div>
 
-                    <!-- Forensic Tamper Detection Simulation -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid var(--border-color); font-size: 0.82rem;">
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase;">Latest Genuine Verification</span>
+                    <div style="margin-top: 0.2rem; font-weight: 600;">
+                        {% if latest_genuine %}
+                            <span class="badge {% if latest_genuine.result == 'VERIFIED' %}badge-verified{% else %}badge-tampered{% endif %}">{{ latest_genuine.result }}</span>
+                            <span class="font-mono" style="font-size: 0.74rem; color: var(--text-secondary); margin-left: 0.35rem;">{{ latest_genuine.checked_at|ist }}</span>
+                        {% else %}
+                            <span style="color: var(--text-muted);">No genuine verification recorded</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase;">Operational Status</span>
+                    <div style="margin-top: 0.2rem; font-weight: 600;">
+                        {{ evidence.status }}
+                        {% if evidence.status == 'Compromised' and latest_genuine and latest_genuine.result == 'VERIFIED' %}
+                        <span style="font-size: 0.74rem; color: #B84B4B; font-weight: 400;">(Requires explicit Admin clearance)</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if session.get('role') == 'Admin' %}
+            <div class="sim-box" style="margin-top: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                        <strong style="font-size: 0.82rem; color: #92400E;">Academic Demonstration (Admin Only)</strong>
+                        <p style="font-size: 0.76rem; color: #78350F; margin: 0.15rem 0 0;">
+                            Tests tamper detection on a disposable temporary copy. Original evidence file and operational status remain untouched.
+                        </p>
+                    </div>
                     <form method="POST" action="{{ url_for('simulate_tamper', evidence_id=evidence.evidence_id) }}" style="display: inline;">
-                        <button type="submit" class="btn btn-danger btn-sm" title="Simulates a cryptographic tamper detection test">
-                            <span>⚠️</span> Test Tamper Detection
+                        <button type="submit" class="btn btn-secondary btn-sm" style="border-color: #D97706; color: #92400E;">
+                            Simulate Tamper Detection
                         </button>
                     </form>
                 </div>
             </div>
+            {% endif %}
+
+            {% if session.get('role') == 'Admin' and evidence.status == 'Compromised' %}
+            <div style="margin-top: 1rem; padding: 0.9rem; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-sm);">
+                <strong style="font-size: 0.82rem; color: #991B1B;">Admin Compromise Clearance</strong>
+                <form method="POST" action="{{ url_for('clear_compromise', evidence_id=evidence.evidence_id) }}" style="display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
+                    <input type="text" name="reason" class="form-control" style="flex: 1; min-width: 240px;" required placeholder="Written justification for clearing Compromised status...">
+                    <button type="submit" class="btn btn-primary btn-sm">Clear Compromise Status</button>
+                </form>
+            </div>
+            {% endif %}
         </div>
 
         <!-- Metadata Grid -->
@@ -104,17 +151,17 @@
             <div>
                 <span class="stat-title">Current Custodian</span>
                 <div style="font-weight: 600; color: var(--text-primary); margin-top: 0.2rem;">
-                    {{ evidence.designated_custodian.full_name }}
+                    {{ evidence.designated_custodian.full_name|display_name }}
                 </div>
                 <div style="font-size: 0.72rem; color: var(--text-muted);">
-                    {{ evidence.designated_custodian.role }} ({{ evidence.designated_custodian.badge_number or 'No Badge' }})
+                    {{ evidence.designated_custodian.role|display_role }} ({{ evidence.designated_custodian.badge_number or 'No Badge' }})
                 </div>
             </div>
 
             <div>
                 <span class="stat-title">Original Collector</span>
                 <div style="font-weight: 600; color: var(--text-primary); margin-top: 0.2rem;">
-                    {{ evidence.collector.full_name }}
+                    {{ evidence.collector.full_name|display_name }}
                 </div>
                 <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted);">
                     {{ evidence.collected_at.strftime('%Y-%m-%d %H:%M UTC') }}
@@ -155,13 +202,16 @@
                     {% for ic in evidence.integrity_checks %}
                     <tr>
                         <td class="font-mono" style="font-size: 0.72rem; white-space: nowrap;">
-                            {{ ic.checked_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                            {{ ic.checked_at|ist }}
                         </td>
-                        <td>{{ ic.checker.full_name }}</td>
+                        <td>{{ ic.checker.full_name|display_name }}</td>
                         <td>
                             <span class="badge {% if ic.result == 'VERIFIED' %}badge-verified{% else %}badge-tampered{% endif %}">
                                 {{ ic.result }}
                             </span>
+                            {% if ic.is_simulation %}
+                            <span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 0.68rem;">Simulation</span>
+                            {% endif %}
                         </td>
                         <td>
                             <div class="hash-pill" style="font-size: 0.72rem;">
@@ -207,11 +257,11 @@
                             {{ coc.transfer_date.strftime('%Y-%m-%d %H:%M') }}
                         </td>
                         <td>
-                            <div>{{ coc.sender.full_name }}</div>
+                            <div>{{ coc.sender.full_name|display_name }}</div>
                             <div style="font-size: 0.68rem; color: var(--text-muted);">{{ coc.sender.badge_number or 'No Badge' }}</div>
                         </td>
                         <td>
-                            <div style="font-weight: 600; color: var(--cyber-blue);">{{ coc.receiver.full_name }}</div>
+                            <div style="font-weight: 600; color: var(--cyber-blue);">{{ coc.receiver.full_name|display_name }}</div>
                             <div style="font-size: 0.68rem; color: var(--text-muted);">{{ coc.receiver.badge_number or 'No Badge' }}</div>
                         </td>
                         <td>
@@ -260,7 +310,7 @@
                     <td>
                         <strong>{{ u.tool.name }}</strong> (v{{ u.tool.version }})
                     </td>
-                    <td>{{ u.operator.full_name }}</td>
+                    <td>{{ u.operator.full_name|display_name }}</td>
                     <td>{{ u.action_type }}</td>
                     <td style="font-size: 0.78rem; color: var(--text-secondary); max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         {{ u.output_summary or u.command_executed or 'None' }}
@@ -295,28 +345,25 @@
                     <input type="text" class="form-control" readonly value="{{ evidence.evidence_number }} - {{ evidence.evidence_name }}">
                 </div>
 
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label class="form-label">Current Custodian (Sender)</label>
-                        <select name="transferred_from" class="form-control" required>
-                            <option value="{{ evidence.designated_custodian.user_id }}">
-                                {{ evidence.designated_custodian.full_name }} ({{ evidence.designated_custodian.role }})
-                            </option>
-                        </select>
+                <div class="form-group">
+                    <label class="form-label">Current Custodian (Derived from Database)</label>
+                    <div class="info-panel">
+                        <strong>{{ evidence.designated_custodian.full_name|display_name }}</strong>
+                        <span style="color: var(--text-secondary);">({{ evidence.designated_custodian.role|display_role }})</span>
                     </div>
+                </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Transfer Recipient (New Custodian)</label>
-                        <select name="transferred_to" class="form-control" required>
-                            {% for u in users %}
-                                {% if u.user_id != evidence.designated_custodian.user_id %}
-                                <option value="{{ u.user_id }}">
-                                    {{ u.full_name }} ({{ u.role }} - {{ u.badge_number or 'No Badge' }})
-                                </option>
-                                {% endif %}
-                            {% endfor %}
-                        </select>
-                    </div>
+                <div class="form-group">
+                    <label class="form-label">Transfer Recipient (New Custodian)</label>
+                    <select name="transferred_to" class="form-control" required>
+                        {% for u in users %}
+                            {% if u.user_id != evidence.designated_custodian.user_id %}
+                            <option value="{{ u.user_id }}">
+                                {{ u.full_name|display_name }} ({{ u.role|display_role }} - {{ u.badge_number or 'No Badge' }})
+                            </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div class="form-group">

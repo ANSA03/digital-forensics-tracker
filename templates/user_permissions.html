@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}User Permissions | TracePoint{% endblock %}
+{% block breadcrumb %}Personnel / Permissions{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Permission Overrides: {{ target_user.full_name|display_name }}</h1>
+        <p class="page-subtitle">Base Role: <strong>{{ target_user.role|display_role }}</strong> &middot; Overrides take effect immediately on the next request.</p>
+    </div>
+    <div>
+        <a href="{{ url_for('users_management') }}" class="btn btn-secondary btn-sm">&larr; Back to Personnel</a>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Grant or Revoke Permission</h3></div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('manage_user_permissions', user_id=target_user.user_id) }}">
+                <div class="form-group">
+                    <label class="form-label" for="permission_key">Permission Key</label>
+                    <select id="permission_key" name="permission_key" class="form-control">
+                        <option value="register_tools">register_tools (Register Forensic Tools)</option>
+                        <option value="approve_disposition">approve_disposition (Approve Dispositions)</option>
+                        <option value="access_audit">access_audit (Access Audit Trail)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="is_granted">Decision</label>
+                    <select id="is_granted" name="is_granted" class="form-control">
+                        <option value="1">Grant Permission</option>
+                        <option value="0">Revoke Permission</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="notes">Administrative Justification</label>
+                    <textarea id="notes" name="notes" class="form-control" rows="2" placeholder="Reason for privilege override..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Permission Override</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Active Overrides</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Permission</th>
+                        <th>State</th>
+                        <th>Granted At</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in permissions %}
+                    <tr>
+                        <td class="font-mono">{{ p.permission_key }}</td>
+                        <td>
+                            {% if p.is_granted %}
+                            <span class="badge badge-success">Granted</span>
+                            {% else %}
+                            <span class="badge badge-danger">Revoked</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-mono" style="font-size: 0.76rem;">{{ p.granted_at|ist }}</td>
+                        <td style="font-size: 0.8rem;">{{ p.notes or '—' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No individual overrides configured. Using role defaults.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

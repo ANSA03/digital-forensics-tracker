@@ -109,15 +109,21 @@ class ForensicsTrackerTestCase(unittest.TestCase):
 
     # 4. Digital Evidence Registration & File Upload with SHA-256 Hashing
     def test_04_evidence_registration_and_hashing(self):
+        # Forensic Analyst cannot register new evidence (Admin/Lead/Investigator only)
         self.login_as("elena.rostova@forensics.local", "Analyst123!")
         case = Investigation.query.first()
         self.assertIsNotNone(case)
 
+        res_denied = self.client.get("/evidence/add", follow_redirects=True)
+        self.assertIn(b"Access denied", res_denied.data)
+        self.logout()
+
+        # Lead Investigator registers evidence for assigned case
+        self.login_as("alex.cross@forensics.local", "Investigator123!")
         test_evd_num = f"EVD-TEST-{datetime.now().strftime('%H%M%S')}"
         fake_binary_content = b"FORENSIC_RAW_PACKET_DUMP_VALIDATION_STREAM_12345"
         expected_sha256 = hashlib.sha256(fake_binary_content).hexdigest()
 
-        # Post multipart file upload
         data = {
             "evidence_number": test_evd_num,
             "evidence_name": "Test Memory Dump Stream",
@@ -137,7 +143,7 @@ class ForensicsTrackerTestCase(unittest.TestCase):
         self.assertIsNotNone(ev)
         self.assertEqual(ev.sha256_hash, expected_sha256)
         self.assertEqual(ev.file_size_bytes, len(fake_binary_content))
-        self.assertEqual(ev.status, "Verified")
+        self.assertEqual(ev.status, "In Custody")
         self.assertTrue(os.path.exists(ev.file_path))
 
         # Test download
@@ -147,50 +153,54 @@ class ForensicsTrackerTestCase(unittest.TestCase):
         res_dl.close()
         self.logout()
 
-    # 5. SHA-256 Integrity Verification and Tampering Detection
+    # 5. SHA-256 Integrity Verification and Simulation Isolation
     def test_05_integrity_verification_and_tamper_detection(self):
-        self.login_as("elena.rostova@forensics.local", "Analyst123!")
         ev = Evidence.query.filter(Evidence.file_path.isnot(None)).first()
         self.assertIsNotNone(ev)
 
-        # 1. Normal verification passes
+        # 1. Forensic Analyst runs genuine verification on assigned case evidence
+        self.login_as("elena.rostova@forensics.local", "Analyst123!")
         res_verify = self.client.post(f"/evidence/{ev.evidence_id}/verify", follow_redirects=True)
         self.assertEqual(res_verify.status_code, 200)
-        self.assertIn(b"Cryptographic verification PASSED", res_verify.data)
+        self.assertIn(b"Integrity verification PASSED", res_verify.data)
 
-        # 2. Tamper simulation detects mismatch and updates status to Compromised
+        # Non-admin cannot run simulate-tamper
+        res_sim_denied = self.client.post(f"/evidence/{ev.evidence_id}/simulate-tamper", follow_redirects=True)
+        self.assertIn(b"Access denied", res_sim_denied.data)
+        self.logout()
+
+        # 2. Admin runs tamper simulation — logs is_simulation=TRUE and does NOT corrupt status
+        self.login_as("admin@forensics.local", "AdminSecure123!")
+        db.session.refresh(ev)
+        status_before = ev.status
+
         res_tamper = self.client.post(f"/evidence/{ev.evidence_id}/simulate-tamper", follow_redirects=True)
         self.assertEqual(res_tamper.status_code, 200)
-        self.assertIn(b"Tamper detected", res_tamper.data)
+        self.assertIn(b"SIMULATION EXECUTED", res_tamper.data)
 
-        # Reload evidence from DB
         db.session.refresh(ev)
-        self.assertEqual(ev.status, "Compromised")
+        self.assertEqual(ev.status, status_before)
 
-        # Verify integrity check record logged in DB
         last_check = IntegrityCheck.query.filter_by(evidence_id=ev.evidence_id).order_by(IntegrityCheck.checked_at.desc()).first()
         self.assertIsNotNone(last_check)
         self.assertEqual(last_check.result, "TAMPERED")
-
-        # Restore evidence to Verified
-        ev.status = "Verified"
-        db.session.commit()
+        self.assertTrue(last_check.is_simulation)
         self.logout()
 
     # 6. Chain-of-Custody Tracking with PostgreSQL Transactions
     def test_06_chain_of_custody_transactions(self):
-        self.login_as("alex.cross@forensics.local", "Investigator123!")
+        # Admin performs transfer (sender is derived from DB, not trusted from form)
+        self.login_as("admin@forensics.local", "AdminSecure123!")
         ev = Evidence.query.first()
         self.assertIsNotNone(ev)
 
         sender_id = ev.designated_custodian.user_id
-        target_recipient = User.query.filter(User.user_id != sender_id).first()
+        target_recipient = User.query.filter(User.user_id != sender_id, User.is_active == True).first()
         self.assertIsNotNone(target_recipient)
 
         # 1. Successful Custody Transfer
         res_transfer = self.client.post("/custody/transfer", data={
             "evidence_id": ev.evidence_id,
-            "transferred_from": sender_id,
             "transferred_to": target_recipient.user_id,
             "purpose": "Unit testing atomic custodial transfer",
             "location": "Forensic Clean Room 101",
@@ -198,35 +208,35 @@ class ForensicsTrackerTestCase(unittest.TestCase):
         }, follow_redirects=True)
 
         self.assertEqual(res_transfer.status_code, 200)
-        self.assertIn(b"Chain of custody transfer executed and committed atomically", res_transfer.data)
+        self.assertIn(b"Custody transfer executed and committed", res_transfer.data)
 
-        # Verify evidence custodian updated
         db.session.refresh(ev)
         self.assertEqual(ev.current_custodian_id, target_recipient.user_id)
         self.assertEqual(ev.storage_location, "Forensic Clean Room 101")
 
-        # 2. Unauthorized sender rejection (cannot transfer if not the custodian)
-        current_custodian = ev.designated_custodian
-        other_users = User.query.filter(User.user_id != current_custodian.user_id).limit(2).all()
-        invalid_sender = other_users[0]
-        distinct_recipient = other_users[1] if len(other_users) > 1 else current_custodian
-
-        res_reject = self.client.post("/custody/transfer", data={
-            "evidence_id": ev.evidence_id,
-            "transferred_from": invalid_sender.user_id,
-            "transferred_to": distinct_recipient.user_id,
-            "purpose": "Unauthorized illicit transfer attempt",
-            "location": "Unauthorized Location"
-        }, follow_redirects=True)
-
-        self.assertEqual(res_reject.status_code, 200)
-        self.assertIn(b"Transfer denied", res_reject.data)
-
-        # 3. Test Court-admissible report endpoint
+        # 2. Test Court-admissible report endpoint
         res_rep = self.client.get(f"/custody/report/{ev.evidence_id}")
         self.assertEqual(res_rep.status_code, 200)
         self.assertIn(b"Official Chain of Custody Record", res_rep.data)
         self.logout()
+
+        # 3. Non-custodian non-admin cannot transfer evidence they do not hold
+        non_custodian = User.query.filter(
+            User.role == "Investigator",
+            User.is_active == True,
+            User.user_id != ev.current_custodian_id
+        ).first()
+        if non_custodian:
+            self.login_as("ansa.nishad@tracepoint.local", "Invest@2026")
+            res_reject = self.client.post("/custody/transfer", data={
+                "evidence_id": ev.evidence_id,
+                "transferred_to": non_custodian.user_id,
+                "purpose": "Unauthorized transfer attempt",
+                "location": "Unauthorized Location"
+            }, follow_redirects=True)
+            self.assertEqual(res_reject.status_code, 200)
+            self.assertIn(b"not the current custodian", res_reject.data)
+            self.logout()
 
     # 7. PostgreSQL Trigger-based Automated Audit Logging
     def test_07_postgresql_trigger_audit_logging(self):
@@ -309,12 +319,15 @@ class ForensicsTrackerTestCase(unittest.TestCase):
         self.assertIn("custody_timeline", data)
         self.logout()
 
-    # 10. Forensic Tools & Dispositions
+    # 10. Forensic Tools & Dispositions (Separation of Duties)
     def test_10_tools_and_dispositions(self):
-        self.login_as("admin@forensics.local", "AdminSecure123!")
-        ev = Evidence.query.first()
+        # Find an evidence item without a pending disposition
+        pending_ids = [d.evidence_id for d in EvidenceDisposition.query.filter_by(status="Pending").all()]
+        ev = Evidence.query.filter(Evidence.evidence_id.notin_(pending_ids) if pending_ids else True).first()
+        self.assertIsNotNone(ev)
 
-        # Create disposition request
+        # Lead Investigator submits disposition request
+        self.login_as("alex.cross@forensics.local", "Investigator123!")
         res_disp = self.client.post("/dispositions/create", data={
             "evidence_id": ev.evidence_id,
             "disposition_type": "Permanent Archive",
@@ -323,16 +336,54 @@ class ForensicsTrackerTestCase(unittest.TestCase):
         }, follow_redirects=True)
         self.assertEqual(res_disp.status_code, 200)
 
-        disp = EvidenceDisposition.query.filter_by(evidence_id=ev.evidence_id).order_by(EvidenceDisposition.created_at.desc()).first()
+        disp = EvidenceDisposition.query.filter_by(
+            evidence_id=ev.evidence_id, status="Pending"
+        ).order_by(EvidenceDisposition.created_at.desc()).first()
         self.assertIsNotNone(disp)
 
-        # Approve disposition
+        # Lead Investigator cannot approve dispositions
+        res_lead_app = self.client.post(f"/dispositions/{disp.disposition_id}/approve", follow_redirects=True)
+        self.assertIn(b"Access denied", res_lead_app.data)
+        self.logout()
+
+        # Admin approves Lead Investigator's request (independent approver)
+        self.login_as("admin@forensics.local", "AdminSecure123!")
         res_app = self.client.post(f"/dispositions/{disp.disposition_id}/approve", follow_redirects=True)
         self.assertEqual(res_app.status_code, 200)
         db.session.refresh(disp)
         self.assertEqual(disp.status, "Approved")
         self.assertIsNotNone(disp.completed_at)
         self.logout()
+
+    # 11. RBAC, Record-Level Isolation, Self-Registration & Auditor Restrictions
+    def test_11_rbac_and_record_isolation(self):
+        # Public /register is disabled
+        res_reg = self.client.get("/register", follow_redirects=True)
+        self.assertIn(b"Self-registration is disabled", res_reg.data)
+
+        # Auditor has read-only oversight: can view /audit-logs, cannot download evidence or create cases
+        self.login_as("manoj.kumar@tracepoint.local", "Auditor@2026")
+        res_audit = self.client.get("/audit-logs")
+        self.assertEqual(res_audit.status_code, 200)
+        res_case_denied = self.client.get("/cases/create", follow_redirects=True)
+        self.assertIn(b"Access denied", res_case_denied.data)
+        ev_with_file = Evidence.query.filter(Evidence.file_path.isnot(None)).first()
+        if ev_with_file:
+            res_dl_denied = self.client.get(f"/evidence/{ev_with_file.evidence_id}/download", follow_redirects=True)
+            self.assertIn(b"not authorized to download", res_dl_denied.data)
+        self.logout()
+
+        # Investigator cannot access unassigned case (case 3 is not assigned to Ansa Nishad)
+        self.login_as("ansa.nishad@tracepoint.local", "Invest@2026")
+        res_unassigned = self.client.get("/cases/3")
+        self.assertEqual(res_unassigned.status_code, 403)
+        res_audit_denied = self.client.get("/audit-logs", follow_redirects=True)
+        self.assertIn(b"Access denied", res_audit_denied.data)
+        self.logout()
+
+        # Suspended account cannot log in
+        res_susp = self.login_as("rahul.sharma@tracepoint.local", "TracePoint@2026")
+        self.assertIn(b"Invalid email or password", res_susp.data)
 
 
 if __name__ == "__main__":

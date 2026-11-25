@@ -4,21 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}TracePoint – Digital Forensic Evidence & Chain-of-Custody Management System{% endblock %}</title>
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <!-- Stylesheet -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block extra_head %}{% endblock %}
 </head>
 <body>
     {% if session.get('user_id') %}
+    {% set role = session.get('role') %}
     <div class="app-container">
-        <!-- Sidebar Navigation -->
-        <aside class="sidebar">
+        <!-- Collapsible Left Navigation Drawer -->
+        <aside id="sidebar" class="sidebar">
             <div class="sidebar-header">
                 <div class="brand-icon">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -28,42 +26,62 @@
                 </div>
                 <div class="brand-text">
                     <h1>TracePoint</h1>
-                    <p>Evidence & Custody System</p>
+                    <p>Evidence &amp; Custody System</p>
                 </div>
             </div>
 
             <nav class="sidebar-nav">
-                <div class="nav-section-title">Operations</div>
+                <div class="nav-section-title">Workspace</div>
                 <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
-                    <span>📊</span> Dashboard
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    Overview
                 </a>
+
+                {% if role != 'Auditor' %}
                 <a href="{{ url_for('list_cases') }}" class="nav-link {% if request.endpoint in ['list_cases', 'view_case', 'create_case', 'edit_case'] %}active{% endif %}">
-                    <span>📁</span> Cases
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Investigations
                 </a>
-                <a href="{{ url_for('list_evidence') }}" class="nav-link {% if request.endpoint in ['list_evidence', 'view_evidence', 'add_evidence'] and request.args.get('filter') != 'verified' %}active{% endif %}">
-                    <span>💾</span> Evidence Register
+                <a href="{{ url_for('list_evidence') }}" class="nav-link {% if request.endpoint in ['list_evidence', 'view_evidence', 'add_evidence'] %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    Evidence Register
                 </a>
+                {% endif %}
+
+                {% if role in ['Admin', 'Lead Investigator', 'Investigator'] %}
                 <a href="{{ url_for('custody_hub') }}" class="nav-link {% if request.endpoint in ['custody_hub', 'custody_report'] %}active{% endif %}">
-                    <span>🔗</span> Chain of Custody
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                    Chain of Custody
                 </a>
-                <a href="{{ url_for('list_evidence', filter='verified') }}" class="nav-link {% if request.args.get('filter') == 'verified' %}active{% endif %}">
-                    <span>🛡️</span> Integrity Verification
-                </a>
+                {% endif %}
 
-                <div class="nav-section-title">Administration</div>
+                {% if role in ['Admin', 'Lead Investigator', 'Forensic Analyst', 'Investigator'] or check_permission(session.get('user_id'), role, 'register_tools') %}
+                <div class="nav-section-title">Laboratory &amp; Lifecycle</div>
                 <a href="{{ url_for('tools_registry') }}" class="nav-link {% if request.endpoint == 'tools_registry' %}active{% endif %}">
-                    <span>🛠️</span> Forensic Tools
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    Forensic Tools
                 </a>
-                <a href="{{ url_for('dispositions_hub') }}" class="nav-link {% if request.endpoint == 'dispositions_hub' %}active{% endif %}">
-                    <span>⚖️</span> Dispositions
-                </a>
-                <a href="{{ url_for('audit_logs') }}" class="nav-link {% if request.endpoint == 'audit_logs' %}active{% endif %}">
-                    <span>📜</span> Audit Log
-                </a>
+                {% endif %}
 
-                {% if session.get('role') == 'Admin' %}
-                <a href="{{ url_for('users_management') }}" class="nav-link {% if request.endpoint == 'users_management' %}active{% endif %}">
-                    <span>👥</span> Investigators
+                {% if role != 'Auditor' %}
+                <a href="{{ url_for('dispositions_hub') }}" class="nav-link {% if request.endpoint == 'dispositions_hub' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    Dispositions
+                </a>
+                {% endif %}
+
+                {% if role in ['Admin', 'Auditor'] %}
+                <div class="nav-section-title">Oversight &amp; Governance</div>
+                <a href="{{ url_for('audit_logs') }}" class="nav-link {% if request.endpoint == 'audit_logs' %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    Audit Trail
+                </a>
+                {% endif %}
+
+                {% if role == 'Admin' %}
+                <a href="{{ url_for('users_management') }}" class="nav-link {% if request.endpoint in ['users_management', 'create_user', 'manage_user_permissions'] %}active{% endif %}">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Personnel
                 </a>
                 {% endif %}
             </nav>
@@ -74,18 +92,25 @@
                         {{ session.get('user_name', 'U')[0] }}
                     </div>
                     <div class="user-meta">
-                        <h4>{{ session.get('user_name') }}</h4>
-                        <span>{{ session.get('role') }}</span>
+                        <h4>{{ session.get('user_name')|display_name }}</h4>
+                        <span>{{ session.get('role')|display_role }}</span>
                     </div>
                 </div>
             </div>
         </aside>
+        <div id="drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
 
         <!-- Main Wrapper -->
         <div class="main-wrapper">
-            <!-- Topbar -->
             <header class="topbar">
-                <div class="topbar-left">
+                <div class="topbar-left" style="display: flex; align-items: center;">
+                    <button id="nav-toggle" type="button" class="nav-toggle" aria-label="Toggle navigation drawer" title="Toggle navigation">
+                        <span class="hamburger-icon" aria-hidden="true">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </span>
+                    </button>
                     <div class="breadcrumbs">
                         <a href="{{ url_for('dashboard') }}">TracePoint</a>
                         <span class="breadcrumbs-separator">/</span>
@@ -103,34 +128,28 @@
                 </div>
             </header>
 
-            <!-- Main Page Content Body -->
             <main class="content-body">
-                <!-- Flashed Messages -->
-                <div class="alert-container">
-                    {% with messages = get_flashed_messages(with_categories=true) %}
-                        {% if messages %}
-                            {% for category, message in messages %}
-                                <div class="alert alert-{{ category if category != 'error' else 'danger' }}">
-                                    <span>{{ message }}</span>
-                                </div>
-                            {% endfor %}
-                        {% endif %}
-                    {% endwith %}
-                </div>
+                <!-- Hidden Flash Payloads converted to Toast Notifications -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div data-flash-toast data-category="{{ category }}" data-message="{{ message }}" hidden></div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
 
                 {% block content %}{% endblock %}
             </main>
         </div>
     </div>
     {% else %}
-        <!-- Unauthenticated View (Login/Register) -->
         {% block auth_content %}{% endblock %}
     {% endif %}
 
-    <!-- Modals block -->
     {% block modals %}{% endblock %}
 
-    <!-- Global Client Script -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block extra_scripts %}{% endblock %}
 </body>

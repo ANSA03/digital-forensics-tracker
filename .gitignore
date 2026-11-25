@@ -40,3 +40,4 @@ htmlcov/
 # Logs
 *.log
 logs/
+add_demo_users.py

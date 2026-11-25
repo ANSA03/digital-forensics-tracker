@@ -113,11 +113,11 @@
     <div class="header">
         <div>
             <h1>Official Chain of Custody Record</h1>
-            <p>Digital Forensics Laboratory & Evidentiary Archive</p>
+            <p>TracePoint — Digital Forensics Laboratory &amp; Evidentiary Archive</p>
         </div>
         <div style="text-align: right;">
             <div class="mono" style="font-weight: 700; font-size: 1.1rem;">{{ evidence.evidence_number }}</div>
-            <p>Generated: {{ current_time.strftime('%Y-%m-%d %H:%M UTC') }}</p>
+            <p>Generated: {{ current_time|ist }}</p>
         </div>
     </div>
 
@@ -166,7 +166,7 @@
         <tbody>
             <tr>
                 <td class="mono">00</td>
-                <td class="mono">{{ evidence.collected_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                <td class="mono">{{ evidence.collected_at|ist }}</td>
                 <td>Scene / Source Endpoint</td>
                 <td>{{ evidence.collector.full_name }} ({{ evidence.collector.badge_number or 'DF' }})</td>
                 <td>Initial Acquisition & Cryptographic Baseline Hashing</td>
@@ -174,7 +174,7 @@
             {% for coc in evidence.custody_records %}
             <tr>
                 <td class="mono">{{ loop.index }}</td>
-                <td class="mono">{{ coc.transfer_date.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                <td class="mono">{{ coc.transfer_date|ist }}</td>
                 <td>{{ coc.sender.full_name }} ({{ coc.sender.badge_number or 'DF' }})</td>
                 <td>{{ coc.receiver.full_name }} ({{ coc.receiver.badge_number or 'DF' }})</td>
                 <td>
@@ -197,9 +197,9 @@
             </tr>
         </thead>
         <tbody>
-            {% for ic in evidence.integrity_checks %}
+            {% for ic in genuine_checks %}
             <tr>
-                <td class="mono">{{ ic.checked_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                <td class="mono">{{ ic.checked_at|ist }}</td>
                 <td>{{ ic.checker.full_name }}</td>
                 <td class="mono" style="font-size: 0.72rem;">{{ ic.calculated_hash }}</td>
                 <td>
@@ -224,7 +224,7 @@
         <div>
             <div class="sig-line">
                 <strong>Forensic Laboratory Director / Witness</strong><br>
-                Chief Director Sarah Vance — Date: _________________
+                Chief Director — TracePoint — Date: _________________
             </div>
         </div>
     </div>

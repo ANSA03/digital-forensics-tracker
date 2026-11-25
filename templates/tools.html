@@ -1,63 +1,69 @@
 {% extends "base.html" %}
 
-{% block title %}Forensic Tools Registry | Aegis Forensics Tracker{% endblock %}
-{% block header_title %}Validated Forensic Tools & Hardware Registry{% endblock %}
+{% block title %}Forensic Tools Registry | TracePoint{% endblock %}
+{% block breadcrumb %}Forensic Tools{% endblock %}
 
 {% block content %}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-    <div style="max-width: 400px; width: 100%;">
-        <input type="text" data-table-search="tools-table" class="form-control" placeholder="Search tool name, vendor, or classification...">
-    </div>
-
+<div class="page-header">
     <div>
-        <button class="btn btn-primary" data-modal-open="add-tool-modal">
-            <span>➕</span> Register Validated Tool
+        <h1 class="page-title">Forensic Tools &amp; Hardware Registry</h1>
+        <p class="page-subtitle">ISO/IEC 27037 &amp; NIST CFTT equipment inventory. New tools require Admin validation before operational use.</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <input type="text" data-table-search="tools-table" class="form-control" style="width: 240px;" placeholder="Search tool, vendor, or type...">
+        {% if check_permission(session.get('user_id'), session.get('role'), 'register_tools') %}
+        <button class="btn btn-primary btn-sm" data-modal-open="add-tool-modal">
+            + Register Tool
         </button>
+        {% endif %}
     </div>
 </div>
 
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title">NIST CFTT & ISO/IEC 27037 Validated Forensic Equipment</h3>
+        <h3 class="card-title">Registered Forensic Equipment</h3>
         <span class="chart-badge">SCIENTIFIC ADMISSIBILITY</span>
     </div>
     <div class="table-responsive">
         <table class="forensic-table" id="tools-table">
             <thead>
                 <tr>
-                    <th>Tool ID</th>
-                    <th>Tool Name & Version</th>
-                    <th>Vendor / Developer</th>
-                    <th>Forensic Classification</th>
+                    <th>ID</th>
+                    <th>Tool Name &amp; Version</th>
+                    <th>Vendor</th>
+                    <th>Classification</th>
                     <th>Validation Status</th>
-                    <th>Validation Date</th>
-                    <th>Operational Notes</th>
+                    <th>Validation Ref &amp; Date</th>
+                    <th>Notes / Approval</th>
                 </tr>
             </thead>
             <tbody>
                 {% for t in tools %}
                 <tr>
-                    <td class="font-mono" style="color: var(--text-muted); font-size: 0.75rem;">
-                        #{{ t.tool_id }}
-                    </td>
+                    <td class="font-mono" style="color: var(--text-muted); font-size: 0.75rem;">#{{ t.tool_id }}</td>
                     <td>
                         <strong style="color: var(--text-primary);">{{ t.name }}</strong>
                         <div class="font-mono" style="font-size: 0.72rem; color: var(--cyber-blue);">v{{ t.version }}</div>
                     </td>
-                    <td>{{ t.vendor or 'Open Source Foundation' }}</td>
-                    <td>
-                        <span class="badge badge-custody" style="font-size: 0.68rem;">{{ t.tool_type }}</span>
-                    </td>
+                    <td>{{ t.vendor or 'Open Source' }}</td>
+                    <td><span class="badge badge-custody" style="font-size: 0.68rem;">{{ t.tool_type }}</span></td>
                     <td>
                         <span class="badge {% if t.is_validated %}badge-verified{% else %}badge-medium{% endif %}">
-                            {{ 'CFTT Validated' if t.is_validated else 'Pending Lab Test' }}
+                            {{ t.validation_status or ('Validated' if t.is_validated else 'Pending Validation') }}
                         </span>
                     </td>
                     <td class="font-mono" style="font-size: 0.75rem;">
-                        {{ t.validation_date.strftime('%Y-%m-%d') if t.validation_date else 'N/A' }}
+                        <div>{{ t.validation_reference or '—' }}</div>
+                        <div style="color: var(--text-muted);">{{ t.validation_date.strftime('%Y-%m-%d') if t.validation_date else 'Not validated' }}</div>
                     </td>
-                    <td style="font-size: 0.78rem; color: var(--text-secondary); max-width: 250px;">
-                        {{ t.notes or 'No operational notes recorded.' }}
+                    <td style="font-size: 0.78rem; color: var(--text-secondary); max-width: 280px;">
+                        <div>{{ t.notes or 'No operational notes.' }}</div>
+                        {% if not t.is_validated and session.get('role') == 'Admin' %}
+                        <form method="POST" action="{{ url_for('validate_tool', tool_id=t.tool_id) }}" style="display: flex; gap: 0.35rem; margin-top: 0.45rem;">
+                            <input type="text" name="validation_reference" class="form-control" style="padding: 0.25rem 0.45rem; font-size: 0.75rem;" required placeholder="NIST/Lab Ref #...">
+                            <button type="submit" class="btn btn-emerald btn-sm">Approve Validation</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% else %}
@@ -74,30 +80,32 @@
 {% endblock %}
 
 {% block modals %}
-<!-- Add Tool Modal -->
+{% if check_permission(session.get('user_id'), session.get('role'), 'register_tools') %}
 <div class="modal-overlay" id="add-tool-modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h3 class="modal-title">Register Forensic Tool / Hardware Write-Blocker</h3>
+            <h3 class="modal-title">Register Forensic Tool</h3>
             <button class="modal-close" data-modal-close>&times;</button>
         </div>
         <form method="POST" action="{{ url_for('create_tool') }}">
             <div class="modal-body">
+                <div class="info-panel" style="margin-bottom: 1rem; font-size: 0.78rem;">
+                    Newly registered tools start in <strong>Pending Validation</strong> status and cannot be logged against evidence until approved by an Admin.
+                </div>
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label">Tool / Device Name</label>
-                        <input type="text" name="name" class="form-control" required placeholder="e.g. EnCase Forensic / Volatility">
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. EnCase Forensic">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Software / Firmware Version</label>
+                        <label class="form-label">Version</label>
                         <input type="text" name="version" class="form-control font-mono" required placeholder="e.g. 21.4.1">
                     </div>
                 </div>
-
                 <div class="form-grid">
                     <div class="form-group">
                         <label class="form-label">Vendor / Author</label>
-                        <input type="text" name="vendor" class="form-control" placeholder="OpenText / Guidance Software">
+                        <input type="text" name="vendor" class="form-control" placeholder="OpenText / Open Source">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tool Type</label>
@@ -111,17 +119,17 @@
                         </select>
                     </div>
                 </div>
-
                 <div class="form-group">
                     <label class="form-label">Laboratory Validation Notes</label>
-                    <textarea name="notes" class="form-control" rows="3" placeholder="Tested against NIST reference test images; confirmed hash consistency..."></textarea>
+                    <textarea name="notes" class="form-control" rows="3" placeholder="Testing notes or reference image verification..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Tool Record</button>
+                <button type="submit" class="btn btn-primary">Submit Tool for Validation</button>
             </div>
         </form>
     </div>
 </div>
+{% endif %}
 {% endblock %}
