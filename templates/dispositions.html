@@ -1,46 +1,47 @@
 {% extends "base.html" %}
 
-{% block title %}Evidence Dispositions | Aegis Forensics Tracker{% endblock %}
-{% block header_title %}Evidence Dispositions & Court Exhibits{% endblock %}
+{% block title %}Evidence Dispositions | TracePoint{% endblock %}
+{% block breadcrumb %}Dispositions{% endblock %}
 
 {% block content %}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-    <div style="max-width: 400px; width: 100%;">
-        <input type="text" data-table-search="dispositions-table" class="form-control" placeholder="Search evidence #, disposition type, or reason...">
-    </div>
-
+<div class="page-header">
     <div>
-        <button class="btn btn-primary" data-modal-open="request-disp-modal">
-            <span>⚖️</span> Request Evidence Disposition
+        <h1 class="page-title">Evidence Dispositions &amp; Court Exhibits</h1>
+        <p class="page-subtitle">Retention, archive, and destruction orders. Separation of duties prevents self-approval.</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <input type="text" data-table-search="dispositions-table" class="form-control" style="width: 240px;" placeholder="Search evidence #, type, or reason...">
+        {% if session.get('role') in ['Admin', 'Lead Investigator', 'Investigator'] %}
+        <button class="btn btn-primary btn-sm" data-modal-open="request-disp-modal">
+            + Request Disposition
         </button>
+        {% endif %}
     </div>
 </div>
 
 <div class="card">
     <div class="card-header">
-        <h3 class="card-title">Evidentiary Retention, Destruction & Court Presentation Ledger</h3>
-        <span class="chart-badge">LEGAL COMPLIANCE</span>
+        <h3 class="card-title">Evidentiary Retention, Destruction &amp; Court Presentation Ledger</h3>
+        <span class="chart-badge">DUAL-CONTROL APPROVAL</span>
     </div>
     <div class="table-responsive">
         <table class="forensic-table" id="dispositions-table">
             <thead>
                 <tr>
-                    <th>Disp ID</th>
+                    <th>ID</th>
                     <th>Evidence Item</th>
-                    <th>Disposition Type</th>
+                    <th>Disposition Type &amp; Reason</th>
                     <th>Requested By</th>
                     <th>Authorization Ref</th>
                     <th>Status</th>
-                    <th>Approved By</th>
+                    <th>Reviewed By</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for d in dispositions %}
                 <tr>
-                    <td class="font-mono" style="color: var(--text-muted); font-size: 0.75rem;">
-                        #{{ d.disposition_id }}
-                    </td>
+                    <td class="font-mono" style="color: var(--text-muted); font-size: 0.75rem;">#{{ d.disposition_id }}</td>
                     <td>
                         <a href="{{ url_for('view_evidence', evidence_id=d.evidence.evidence_id) }}" style="color: var(--cyber-blue); text-decoration: none; font-weight: 600;" class="font-mono">
                             {{ d.evidence.evidence_number }}
@@ -52,8 +53,8 @@
                         <div style="font-size: 0.72rem; color: var(--text-muted);">{{ d.reason }}</div>
                     </td>
                     <td>
-                        {{ d.requester.full_name }}
-                        <div class="font-mono" style="font-size: 0.7rem; color: var(--text-muted);">{{ d.created_at.strftime('%Y-%m-%d') }}</div>
+                        <div>{{ d.requester.full_name|display_name }}</div>
+                        <div class="font-mono" style="font-size: 0.7rem; color: var(--text-muted);">{{ d.created_at|ist_date }}</div>
                     </td>
                     <td>
                         <span style="color: var(--warning-amber); font-size: 0.75rem;">
@@ -61,18 +62,25 @@
                         </span>
                     </td>
                     <td>
-                        <span class="badge {% if d.status == 'Approved' or d.status == 'Completed' %}badge-verified{% elif d.status == 'Pending' %}badge-medium{% else %}badge-critical{% endif %}">
+                        <span class="badge {% if d.status in ['Approved', 'Completed'] %}badge-verified{% elif d.status == 'Pending' %}badge-medium{% else %}badge-critical{% endif %}">
                             {{ d.status }}
                         </span>
                     </td>
+                    <td>{{ d.approver.full_name|display_name if d.approver else 'Pending Review' }}</td>
                     <td>
-                        {{ d.approver.full_name if d.approver else 'Pending Review' }}
-                    </td>
-                    <td>
-                        {% if d.status == 'Pending' and session.get('role') in ['Admin', 'Lead Investigator'] %}
-                        <form method="POST" action="{{ url_for('approve_disposition', disposition_id=d.disposition_id) }}" style="display: inline;">
-                            <button type="submit" class="btn btn-emerald btn-sm">Approve</button>
-                        </form>
+                        {% if d.status == 'Pending' and session.get('role') == 'Admin' %}
+                            {% if d.requested_by == session.get('user_id') %}
+                            <span style="font-size: 0.74rem; color: #B84B4B; font-weight: 500;">Cannot approve your own request</span>
+                            {% else %}
+                            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                                <form method="POST" action="{{ url_for('approve_disposition', disposition_id=d.disposition_id) }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-emerald btn-sm">Approve</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('reject_disposition', disposition_id=d.disposition_id) }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-secondary btn-sm" style="color: #B84B4B;">Reject</button>
+                                </form>
+                            </div>
+                            {% endif %}
                         {% else %}
                         <span style="color: var(--text-muted); font-size: 0.75rem;">{{ d.status }}</span>
                         {% endif %}
@@ -92,7 +100,7 @@
 {% endblock %}
 
 {% block modals %}
-<!-- Request Disposition Modal -->
+{% if session.get('role') in ['Admin', 'Lead Investigator', 'Investigator'] %}
 <div class="modal-overlay" id="request-disp-modal">
     <div class="modal-content">
         <div class="modal-header">
@@ -101,6 +109,9 @@
         </div>
         <form method="POST" action="{{ url_for('create_disposition') }}">
             <div class="modal-body">
+                <div class="info-panel" style="margin-bottom: 1rem; font-size: 0.78rem;">
+                    Duplicate pending disposition requests for the same evidence item are automatically blocked.
+                </div>
                 <div class="form-group">
                     <label class="form-label">Evidence Artifact</label>
                     <select name="evidence_id" class="form-control" required>
@@ -109,7 +120,6 @@
                         {% endfor %}
                     </select>
                 </div>
-
                 <div class="form-group">
                     <label class="form-label">Disposition Order Type</label>
                     <select name="disposition_type" class="form-control" required>
@@ -119,14 +129,12 @@
                         <option value="Return to Legal Owner">Return to Legal Owner (With Custody Signoff)</option>
                     </select>
                 </div>
-
                 <div class="form-group">
                     <label class="form-label">Legal Authorization / Subpoena / Court Docket</label>
                     <input type="text" name="legal_authorization" class="form-control" placeholder="e.g. Fed. R. Evid. 902(14) Order #2026-CV-99">
                 </div>
-
                 <div class="form-group">
-                    <label class="form-label">Formal Reason & Legal Basis</label>
+                    <label class="form-label">Formal Reason &amp; Legal Basis</label>
                     <textarea name="reason" class="form-control" rows="3" required placeholder="Specify trial outcome, retention statutory expiration, or legal owner clearance..."></textarea>
                 </div>
             </div>
@@ -137,4 +145,5 @@
         </form>
     </div>
 </div>
+{% endif %}
 {% endblock %}

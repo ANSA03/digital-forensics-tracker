@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Forensic Laboratory Workbench | TracePoint{% endblock %}
+{% block breadcrumb %}Laboratory Workbench · Forensic Analyst{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+            <span class="role-pill role-label-analyst">Forensic Analyst</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Integrity Verification &amp; Technical Examination</span>
+        </div>
+        <h1 class="page-title">Forensic Examination Workbench</h1>
+        <p class="page-subtitle">Verify SHA-256 cryptographic baselines and log validated forensic tool examinations on assigned evidence.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('tools_registry') }}" class="btn btn-secondary btn-sm">Validated Tools Registry</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Assigned Evidence</div>
+        <div class="stat-value">{{ assigned_evidence|length }}</div>
+        <div class="stat-meta">Artifacts in your assigned cases</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Verifications Performed</div>
+        <div class="stat-value">{{ recent_checks|length }}</div>
+        <div class="stat-meta">Recent SHA-256 checks</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tool Executions Logged</div>
+        <div class="stat-value">{{ my_tool_usages|length }}</div>
+        <div class="stat-meta">Examination sessions</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Evidence Assigned for Examination</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evidence #</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in assigned_evidence %}
+                <tr>
+                    <td class="font-mono nowrap"><a href="{{ url_for('view_evidence', evidence_id=ev.evidence_id) }}" style="color: var(--primary); font-weight: 600;">{{ ev.evidence_number }}</a></td>
+                    <td>{{ ev.evidence_name }}</td>
+                    <td class="nowrap">{{ ev.evidence_type }}</td>
+                    <td class="nowrap">
+                        <span class="badge {% if ev.status == 'Verified' %}badge-verified{% elif ev.status == 'Compromised' %}badge-danger{% elif ev.status == 'In Custody' %}badge-info{% else %}badge-neutral{% endif %}">
+                            {{ ev.status }}
+                        </span>
+                    </td>
+                    <td class="nowrap">
+                        <form method="POST" action="{{ url_for('verify_evidence', evidence_id=ev.evidence_id) }}" style="display:inline;">
+                            <button type="submit" class="btn btn-primary btn-sm">Verify Hash</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No evidence currently assigned to your cases.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="split-grid">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">My Recent Integrity Verifications</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Evidence</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ic in recent_checks %}
+                    <tr>
+                        <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ ic.checked_at|ist }}</td>
+                        <td class="font-mono nowrap">{{ ic.evidence.evidence_number }}</td>
+                        <td class="nowrap">
+                            <span class="badge {% if ic.result == 'VERIFIED' %}badge-success{% else %}badge-danger{% endif %}">
+                                {{ ic.result }}{% if ic.is_simulation %} (Sim){% endif %}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No verification checks logged yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">My Forensic Tool Executions</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Evidence</th>
+                        <th>Tool</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in my_tool_usages %}
+                    <tr>
+                        <td class="font-mono nowrap" style="font-size: 0.78rem;">{{ u.used_at|ist }}</td>
+                        <td class="font-mono nowrap">{{ u.evidence.evidence_number }}</td>
+                        <td class="nowrap">{{ u.tool.name }}</td>
+                        <td>{{ u.action_type }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No tool executions logged yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

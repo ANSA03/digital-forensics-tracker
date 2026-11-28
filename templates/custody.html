@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Chain of Custody Hub | Aegis Forensics Tracker{% endblock %}
-{% block header_title %}Transactional Chain of Custody Hub{% endblock %}
+{% block title %}Chain of Custody Hub | TracePoint{% endblock %}
+{% block breadcrumb %}Chain of Custody{% endblock %}
 
 {% block content %}
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
@@ -55,15 +55,15 @@
                         </a>
                     </td>
                     <td>
-                        <div style="font-weight: 500;">{{ record.sender.full_name }}</div>
+                        <div style="font-weight: 500;">{{ record.sender.full_name|display_name }}</div>
                         <div style="font-size: 0.7rem; color: var(--text-muted);">{{ record.sender.badge_number or 'No Badge' }}</div>
                     </td>
                     <td>
-                        <div style="font-weight: 600; color: var(--cyber-blue);">{{ record.receiver.full_name }}</div>
+                        <div style="font-weight: 600; color: var(--cyber-blue);">{{ record.receiver.full_name|display_name }}</div>
                         <div style="font-size: 0.7rem; color: var(--text-muted);">{{ record.receiver.badge_number or 'No Badge' }}</div>
                     </td>
                     <td class="font-mono" style="font-size: 0.75rem; white-space: nowrap;">
-                        {{ record.transfer_date.strftime('%Y-%m-%d %H:%M UTC') }}
+                        {{ record.transfer_date|ist }}
                     </td>
                     <td>
                         <div style="font-size: 0.8rem;">{{ record.purpose }}</div>
@@ -105,35 +105,33 @@
                     <label class="form-label">Select Evidence Item</label>
                     <select name="evidence_id" class="form-control" required id="transfer-evidence-select">
                         {% for ev in all_evidence %}
-                        <option value="{{ ev.evidence_id }}" data-custodian="{{ ev.designated_custodian.user_id }}">
-                            {{ ev.evidence_number }} - {{ ev.evidence_name }} (Current Custodian: {{ ev.designated_custodian.full_name }})
+                        <option value="{{ ev.evidence_id }}" data-custodian-name="{{ ev.designated_custodian.full_name|display_name }} ({{ ev.designated_custodian.role|display_role }})">
+                            {{ ev.evidence_number }} - {{ ev.evidence_name }}
                         </option>
                         {% endfor %}
                     </select>
                 </div>
 
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label class="form-label">Transfer From (Current Custodian)</label>
-                        <select name="transferred_from" class="form-control" required>
-                            {% for u in users %}
-                            <option value="{{ u.user_id }}" {% if u.user_id == session.get('user_id') %}selected{% endif %}>
-                                {{ u.full_name }} ({{ u.role }})
-                            </option>
-                            {% endfor %}
-                        </select>
+                <div class="form-group">
+                    <label class="form-label">Current Custodian (Derived from Database)</label>
+                    <div id="custodian-readonly-panel" class="info-panel">
+                        {% if all_evidence %}
+                        Currently held by: <strong>{{ all_evidence[0].designated_custodian.full_name|display_name }} ({{ all_evidence[0].designated_custodian.role|display_role }})</strong>
+                        {% else %}
+                        No accessible evidence items.
+                        {% endif %}
                     </div>
+                </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Transfer To (Recipient)</label>
-                        <select name="transferred_to" class="form-control" required>
-                            {% for u in users %}
-                            <option value="{{ u.user_id }}">
-                                {{ u.full_name }} ({{ u.role }} - {{ u.badge_number or 'No Badge' }})
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </div>
+                <div class="form-group">
+                    <label class="form-label">Transfer To (Recipient)</label>
+                    <select name="transferred_to" class="form-control" required>
+                        {% for u in users %}
+                        <option value="{{ u.user_id }}">
+                            {{ u.full_name|display_name }} ({{ u.role|display_role }} - {{ u.badge_number or 'No Badge' }})
+                        </option>
+                        {% endfor %}
+                    </select>
                 </div>
 
                 <div class="form-group">
@@ -154,10 +152,26 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
                 <button type="submit" class="btn btn-primary">
-                    <span>🔗</span> Execute Atomic PostgreSQL Transfer
+                    Execute Atomic PostgreSQL Transfer
                 </button>
             </div>
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const sel = document.getElementById("transfer-evidence-select");
+    const panel = document.getElementById("custodian-readonly-panel");
+    if (sel && panel) {
+        sel.addEventListener("change", () => {
+            const opt = sel.options[sel.selectedIndex];
+            const name = opt ? opt.getAttribute("data-custodian-name") : "";
+            panel.innerHTML = name ? `Currently held by: <strong>${name}</strong>` : "No custodian";
+        });
+    }
+});
+</script>
 {% endblock %}

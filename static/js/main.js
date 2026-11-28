@@ -3,6 +3,69 @@
    ============================================================================== */
 
 document.addEventListener("DOMContentLoaded", () => {
+    // 0. Collapsible Left Navigation Drawer (Desktop collapse + Mobile off-canvas overlay)
+    const sidebar = document.getElementById("sidebar");
+    const navToggle = document.getElementById("nav-toggle");
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+    const isNarrowViewport = () => window.innerWidth <= 1024;
+
+    const closeMobileDrawer = () => {
+        if (sidebar) sidebar.classList.remove("drawer-open");
+        if (drawerBackdrop) drawerBackdrop.classList.remove("active");
+    };
+
+    if (sidebar && navToggle) {
+        if (!isNarrowViewport() && localStorage.getItem("nav_collapsed") === "true") {
+            sidebar.classList.add("nav-collapsed");
+        }
+
+        navToggle.addEventListener("click", () => {
+            if (isNarrowViewport()) {
+                const opening = !sidebar.classList.contains("drawer-open");
+                sidebar.classList.toggle("drawer-open", opening);
+                if (drawerBackdrop) drawerBackdrop.classList.toggle("active", opening);
+            } else {
+                sidebar.classList.toggle("nav-collapsed");
+                localStorage.setItem(
+                    "nav_collapsed",
+                    sidebar.classList.contains("nav-collapsed") ? "true" : "false"
+                );
+            }
+        });
+
+        if (drawerBackdrop) {
+            drawerBackdrop.addEventListener("click", closeMobileDrawer);
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && isNarrowViewport() && sidebar.classList.contains("drawer-open")) {
+                closeMobileDrawer();
+            }
+        });
+
+        window.addEventListener("resize", () => {
+            if (!isNarrowViewport()) {
+                closeMobileDrawer();
+            }
+        });
+    }
+
+    // 0b. Convert Flask flashed messages to temporary toast notifications
+    document.querySelectorAll("[data-flash-toast]").forEach((el, idx) => {
+        const msg = el.getAttribute("data-message");
+        const cat = el.getAttribute("data-category") || "info";
+        if (msg) {
+            setTimeout(() => showToast(msg, cat), idx * 120);
+        }
+    });
+
+    // 0c. Expandable audit details preview
+    document.querySelectorAll(".audit-details-preview").forEach(el => {
+        el.addEventListener("click", () => {
+            el.classList.toggle("expanded");
+        });
+    });
+
     // 1. Setup Hash Copy buttons
     document.querySelectorAll(".copy-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -106,6 +169,46 @@ document.addEventListener("DOMContentLoaded", () => {
     // 5. Initialize Charts if on Dashboard
     initDashboardCharts();
 });
+
+// Temporary Toast Notification System
+function showToast(message, type = "info", duration = 4500) {
+    const container = document.getElementById("toast-container");
+    if (!container) return;
+
+    const normalized = type === "error" ? "danger" : type;
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${normalized}`;
+
+    const textSpan = document.createElement("span");
+    textSpan.textContent = message;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "toast-close";
+    closeBtn.setAttribute("aria-label", "Dismiss notification");
+    closeBtn.innerHTML = "&times;";
+    closeBtn.addEventListener("click", () => dismissToast(toast));
+
+    toast.appendChild(textSpan);
+    toast.appendChild(closeBtn);
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.classList.add("show");
+    });
+
+    if (duration > 0) {
+        setTimeout(() => dismissToast(toast), duration);
+    }
+}
+
+function dismissToast(toast) {
+    if (!toast || !toast.parentNode) return;
+    toast.classList.remove("show");
+    setTimeout(() => {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 260);
+}
 
 // Helper for fill demo user on login page
 function fillLogin(email, password) {

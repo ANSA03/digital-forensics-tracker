@@ -20,6 +20,8 @@ class User(db.Model):
     badge_number = db.Column(db.String(50))
     department = db.Column(db.String(100))
     is_active = db.Column(db.Boolean, default=True)
+    duty_status = db.Column(db.String(30), default='Available')  # Available, On Leave, On Assignment, Suspended
+    last_login = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), default=current_time)
 
     # Relationships
@@ -191,6 +193,7 @@ class IntegrityCheck(db.Model):
     result = db.Column(db.String(20), nullable=False)  # VERIFIED, TAMPERED
     notes = db.Column(db.Text)
     checked_at = db.Column(db.DateTime(timezone=True), default=current_time)
+    is_simulation = db.Column(db.Boolean, default=False, nullable=False)  # True = academic demo, never modifies evidence.status
 
     evidence = db.relationship("Evidence", back_populates="integrity_checks")
     checker = db.relationship("User")
@@ -290,8 +293,11 @@ class ForensicTool(db.Model):
     version = db.Column(db.String(50), nullable=False)
     vendor = db.Column(db.String(150))
     tool_type = db.Column(db.String(50), nullable=False)  # Disk Imager, Memory Analyzer, Network Analyzer, etc.
-    is_validated = db.Column(db.Boolean, default=True)
+    is_validated = db.Column(db.Boolean, default=False)
+    validation_status = db.Column(db.String(30), default='Pending Validation')  # Pending Validation, Validated
     validation_date = db.Column(db.Date)
+    validation_reference = db.Column(db.String(200))
+    validated_by = db.Column(db.Integer, db.ForeignKey("users.user_id"))
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime(timezone=True), default=current_time)
 
@@ -363,3 +369,43 @@ class EvidenceDisposition(db.Model):
     evidence = db.relationship("Evidence", back_populates="dispositions")
     requester = db.relationship("User", foreign_keys=[requested_by])
     approver = db.relationship("User", foreign_keys=[approved_by])
+
+
+class CaseAssignment(db.Model):
+    """Records which personnel are assigned to which investigations.
+    Used for record-level access control: non-admin roles can only
+    access evidence and cases where is_active=True for their user_id."""
+    __tablename__ = "case_assignments"
+
+    assignment_id    = db.Column(db.Integer, primary_key=True)
+    investigation_id = db.Column(db.Integer, db.ForeignKey("investigations.investigation_id"), nullable=False)
+    user_id          = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    assigned_by      = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    assigned_at      = db.Column(db.DateTime(timezone=True), default=current_time)
+    is_active        = db.Column(db.Boolean, default=True)
+
+    __table_args__ = (db.UniqueConstraint("investigation_id", "user_id"),)
+
+    investigation = db.relationship("Investigation")
+    assignee      = db.relationship("User", foreign_keys=[user_id])
+    assigner      = db.relationship("User", foreign_keys=[assigned_by])
+
+
+class UserPermission(db.Model):
+    """Per-user permission overrides that expand or restrict role defaults.
+    Admin grants/revokes via /users/<id>/permissions.
+    Takes precedence over role-default permissions in check_permission()."""
+    __tablename__ = "user_permissions"
+
+    permission_id  = db.Column(db.Integer, primary_key=True)
+    user_id        = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    permission_key = db.Column(db.String(100), nullable=False)
+    is_granted     = db.Column(db.Boolean, nullable=False)
+    granted_by     = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    granted_at     = db.Column(db.DateTime(timezone=True), default=current_time)
+    notes          = db.Column(db.Text)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "permission_key"),)
+
+    user    = db.relationship("User", foreign_keys=[user_id])
+    granter = db.relationship("User", foreign_keys=[granted_by])

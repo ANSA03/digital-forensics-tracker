@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Lead Investigator Desk | TracePoint{% endblock %}
+{% block breadcrumb %}Supervisory Desk · Lead Investigator{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.35rem;">
+            <span class="role-pill role-label-lead">Lead Investigator</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Case Supervision &amp; Team Coordination</span>
+        </div>
+        <h1 class="page-title">Supervised Investigations</h1>
+        <p class="page-subtitle">Manage assigned investigations, coordinate team workload, and monitor evidence intake.</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('create_case') }}" class="btn btn-primary btn-sm">+ Create Investigation</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Supervised Cases</div>
+        <div class="stat-value">{{ my_cases|length }}</div>
+        <div class="stat-meta">Active case assignments</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Assigned Team Members</div>
+        <div class="stat-value">{{ team_members|length }}</div>
+        <div class="stat-meta">Collaborating personnel</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Intake / Custody Queue</div>
+        <div class="stat-value">{{ pending_evidence|length }}</div>
+        <div class="stat-meta">Items awaiting verification</div>
+    </div>
+</div>
+
+<div class="split-grid-2-1">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">My Supervised Cases</h3>
+            <a href="{{ url_for('list_cases') }}" class="btn btn-secondary btn-sm">View All</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Case #</th>
+                        <th>Title</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Lead</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in my_cases %}
+                    <tr>
+                        <td class="font-mono nowrap"><a href="{{ url_for('view_case', case_id=c.investigation_id) }}" style="color: var(--primary); font-weight: 600;">{{ c.case_number }}</a></td>
+                        <td>{{ c.title }}</td>
+                        <td class="nowrap"><span class="badge {% if c.priority == 'Critical' %}badge-danger{% elif c.priority == 'High' %}badge-warning{% else %}badge-neutral{% endif %}">{{ c.priority }}</span></td>
+                        <td class="nowrap"><span class="badge {% if c.status == 'In Progress' %}badge-info{% elif c.status == 'Closed' %}badge-neutral{% else %}badge-verified{% endif %}">{{ c.status }}</span></td>
+                        <td class="nowrap">{{ c.investigator.full_name|display_name }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No supervised investigations assigned.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Case Team Roster</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Member</th>
+                        <th>Role</th>
+                        <th>Duty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in team_members %}
+                    <tr>
+                        <td style="font-weight: 500;" class="nowrap">{{ m.full_name|display_name }}</td>
+                        <td class="nowrap"><span class="badge badge-neutral">{{ m.role|display_role }}</span></td>
+                        <td class="nowrap">
+                            <span class="badge {% if m.duty_status == 'On Leave' %}badge-warning{% elif m.duty_status == 'Suspended' %}badge-danger{% else %}badge-success{% endif %}">
+                                {{ m.duty_status or 'Available' }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No team members assigned yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 1.25rem;">
+    <div class="card-header"><h3 class="card-title">Evidence Pending Verification</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Evidence #</th>
+                    <th>Name</th>
+                    <th>Case</th>
+                    <th>Current Custodian</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ev in pending_evidence %}
+                <tr>
+                    <td class="font-mono nowrap"><a href="{{ url_for('view_evidence', evidence_id=ev.evidence_id) }}" style="color: var(--primary); font-weight: 600;">{{ ev.evidence_number }}</a></td>
+                    <td>{{ ev.evidence_name }}</td>
+                    <td class="font-mono nowrap">{{ ev.investigation.case_number }}</td>
+                    <td class="nowrap">{{ ev.designated_custodian.full_name|display_name }}</td>
+                    <td class="nowrap"><span class="badge badge-info">{{ ev.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align: center; color: var(--text-muted);">All evidence in supervised cases has been verified.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
